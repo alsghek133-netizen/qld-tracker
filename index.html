@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>QLD 트래커</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #0d1117; --bg2: #161b22; --bg3: #1c2330;
+  --border: #2a3340; --text: #e6edf3; --dim: #8b98a5;
+  --blue: #4493e0; --green: #3fb950; --red: #f05252; --amber: #e3a008; --purple: #a371f7;
+  --r: 12px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); font-size: 15px; padding-bottom: 80px; }
+
+/* HEADER */
+.header { padding: 16px; background: var(--bg2); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 99; display: flex; align-items: center; justify-content: space-between; }
+.header h1 { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+.live-badge { font-size: 11px; background: rgba(63,185,80,0.15); color: var(--green); border: 1px solid rgba(63,185,80,0.3); border-radius: 20px; padding: 2px 10px; }
+
+/* TABS */
+.tabbar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg2); border-top: 1px solid var(--border); display: flex; z-index: 99; padding-bottom: env(safe-area-inset-bottom); }
+.tabbar button { flex: 1; background: none; border: none; color: var(--dim); font-size: 11px; cursor: pointer; padding: 10px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.tabbar button.on { color: var(--blue); }
+.tabbar .ic { font-size: 20px; }
+
+/* PAGES */
+.page { display: none; padding: 14px; }
+.page.on { display: block; }
+
+/* CARDS */
+.card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
+.ctitle { font-size: 11px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+
+/* STATS */
+.sg3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.sg2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; }
+.sbox { background: var(--bg3); border-radius: 10px; padding: 12px 8px; text-align: center; }
+.slabel { font-size: 11px; color: var(--dim); margin-bottom: 4px; }
+.sval { font-size: 20px; font-weight: 700; }
+.sval.sm { font-size: 16px; }
+
+/* CHARTS */
+.ch { position: relative; width: 100%; height: 220px; margin-top: 4px; }
+
+/* FORM */
+.field { margin-bottom: 10px; }
+label { display: block; font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+input, select { width: 100%; background: var(--bg3); border: 1px solid var(--border); border-radius: 9px; padding: 11px 12px; color: var(--text); font-size: 15px; outline: none; -webkit-appearance: none; }
+input:focus { border-color: var(--blue); }
+.r2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.r3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+/* BUTTONS */
+.btn { width: 100%; border: none; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 6px; }
+.btn.pri { background: var(--blue); color: #fff; }
+.btn.sec { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+.btn.dan { background: transparent; color: var(--red); border: 1px solid var(--red); }
+.btn:active { opacity: 0.75; }
+.hint { font-size: 11px; color: var(--green); text-align: center; margin-top: 6px; height: 14px; }
+
+/* TABLE */
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { color: var(--dim); font-weight: 600; padding: 7px 5px; border-bottom: 1px solid var(--border); font-size: 11px; text-align: left; }
+td { padding: 9px 5px; border-bottom: 1px solid var(--border); }
+tr:last-child td { border-bottom: none; }
+.dx { color: var(--red); cursor: pointer; font-weight: 700; padding: 2px 6px; }
+
+/* DETAIL */
+.drow { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.drow:last-child { border: none; }
+.dl { color: var(--dim); }
+.dv { font-weight: 600; }
+.pos { color: var(--green); }
+.neg { color: var(--red); }
+.empty { text-align: center; color: var(--dim); padding: 24px; font-size: 13px; }
+
+/* PILLS */
+.pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
+.pills::-webkit-scrollbar { display: none; }
+.pill { flex-shrink: 0; background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; padding: 5px 12px; font-size: 12px; color: var(--dim); cursor: pointer; }
+.pill.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+/* AUTO REFRESH */
+.refresh-bar { display: flex; align-items: center; justify-content: space-between; background: rgba(68,147,224,0.08); border: 1px solid rgba(68,147,224,0.2); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
+.refresh-bar .left { display: flex; align-items: center; gap: 8px; }
+.spin { animation: spin 2s linear infinite; display: inline-block; }
+@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1><span class="dot"></span>QLD 트래커</h1>
+  <span class="live-badge" id="liveBadge">● LIVE</span>
+</div>
+
+<div class="page on" id="pg-dash">
+  <div class="refresh-bar">
+    <div class="left"><span id="spinIcon">🔄</span><span id="refreshStatus">실시간 데이터 로딩 중...</span></div>
+    <span id="lastUpdate" style="font-size:11px;color:var(--dim)"></span>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">실시간 지표</div>
+    <div class="sg3">
+      <div class="sbox"><div class="slabel">QLD 현재가</div><div class="sval sm" id="dPrice">—</div></div>
+      <div class="sbox"><div class="slabel">F&G</div><div class="sval" id="dFG">—</div></div>
+      <div class="sbox"><div class="slabel">RSI (14)</div><div class="sval" id="dRSI">—</div></div>
+    </div>
+    <div class="sg2" style="margin-top:8px">
+      <div class="sbox"><div class="slabel">원/달러 환율</div><div class="sval sm" id="dFX">—</div></div>
+      <div class="sbox"><div class="slabel">MDD (고점대비)</div><div class="sval sm" id="dMDD">—</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">F&G · RSI 추이</div>
+    <div class="ch"><canvas id="chFGRSI"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">QLD 가격 추이</div>
+    <div class="ch"><canvas id="chPrice"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">날짜별 상세</div>
+    <div class="pills" id="pills"></div>
+    <div id="detail"></div>
+  </div>
+</div>
+
+<div class="page" id="pg-input">
+  <div class="card">
+    <div class="ctitle">지표 입력 / 수정</div>
+    <div class="field"><label>날짜</label><input type="date" id="iDate"></div>
+    <div class="r3">
+      <div class="field"><label>F&G</label><input type="number" id="iFG" inputmode="decimal" placeholder="46"></div>
+      <div class="field"><label>RSI</label><input type="number" id="iRSI" inputmode="decimal" placeholder="45.9"></div>
+      <div class="field"><label>MDD (%)</label><input type="number" id="iMDD" inputmode="decimal" placeholder="-39"></div>
+    </div>
+    <div class="field"><label>QLD 종가 ($)</label><input type="number" id="iPrice" inputmode="decimal" placeholder="93.56"></div>
+    <button class="btn pri" onclick="saveInd()">저장</button>
+    <div class="hint" id="indHint"></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">지표 기록</div>
+    <div id="indTable"></div>
+  </div>
+</div>
+
+<div class="page" id="pg-asset">
+  <div class="card">
+    <div class="ctitle">자산 입력</div>
+    <div class="field"><label>날짜</label><input type="date" id="aDate"></div>
+    <div style="font-size:13px;font-weight:600;color:var(--blue);margin:6px 0 8px">📘 개인계좌</div>
+    <div class="r2">
+      <div class="field"><label>평단 ($)</label><input type="number" id="aPAvg" inputmode="decimal" placeholder="91.73"></div>
+      <div class="field"><label>수량</label><input type="number" id="aPQty" inputmode="decimal" placeholder="60"></div>
+    </div>
+    <div style="font-size:13px;font-weight:600;color:var(--green);margin:6px 0 8px">📗 공동계좌</div>
+    <div class="r2">
+      <div class="field"><label>평단 ($)</label><input type="number" id="aJAvg" inputmode="decimal" placeholder="93.80"></div>
+      <div class="field"><label>수량</label><input type="number" id="aJQty" inputmode="decimal" placeholder="100"></div>
+    </div>
+    <div class="field"><label>QLD 현재가 ($)</label><input type="number" id="aPrice" inputmode="decimal" placeholder="93.56"></div>
+    <button class="btn pri" onclick="saveAsset()">저장</button>
+    <div class="hint" id="assetHint"></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">최근 자산 현황</div>
+    <div id="assetSummary"><div class="empty">자산을 입력하면 손익이 계산돼요</div></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">총 평가금액 추이</div>
+    <div class="ch"><canvas id="chAsset"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">자산 기록</div>
+    <div id="assetTable"></div>
+  </div>
+</div>
+
+<div class="page" id="pg-fx">
+  <div class="card">
+    <div class="ctitle">환율 입력</div>
+    <div class="field"><label>날짜</label><input type="date" id="fDate"></div>
+    <div class="field"><label>원/달러</label><input type="number" id="fRate" inputmode="decimal" placeholder="1516"></div>
+    <button class="btn pri" onclick="saveFx()">저장</button>
+    <div class="hint" id="fxHint"></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">환율 추이</div>
+    <div class="ch"><canvas id="chFX"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">환율 기록</div>
+    <div id="fxTable"></div>
+  </div>
+</div>
+
+<div class="tabbar">
+  <button class="on" data-p="dash" onclick="go('dash')"><span class="ic">📊</span>종합</button>
+  <button data-p="input" onclick="go('input')"><span class="ic">✍️</span>지표</button>
+  <button data-p="asset" onclick="go('asset')"><span class="ic">💰</span>자산</button>
+  <button data-p="fx" onclick="go('fx')"><span class="ic">💱</span>환율</button>
+</div>
+
+<script>
+// ─── SUPABASE CONFIG ───
+const SB_URL = 'https://fbknofrzcfexoinvfukd.supabase.co';
+const SB_KEY = 'sb_publishable_sARKJiVQrWwLirBaqiAMGA_5CYlApim';
+
+async function sbFetch(path, opt={}) {
+  const r = await fetch(SB_URL + '/rest/v1/' + path, {
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    ...opt
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function sbGet(table) { return sbFetch(table + '?select=*&order=date.asc'); }
+async function sbUpsert(table, data) { return sbFetch(table + '?on_conflict=date', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation,resolution=merge-duplicates' }, body: JSON.stringify(data) }); }
+async function sbDelete(table, date) { return sbFetch(table + '?date=eq.' + date, { method: 'DELETE', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } }); }
+
+// ─── STATE ───
+let DB = { ind: [], asset: [], fx: [] };
+let livePrice = null, liveFX = null, liveRSI = null;
+let chFGRSI, chPrice, chAsset, chFX;
+const gc = 'rgba(255,255,255,0.06)', lc = '#8b98a5';
+
+// ─── LIVE DATA ───
+async function fetchLive() {
+  document.getElementById('spinIcon').className = 'spin';
+  try {
+    // QLD 가격 (Yahoo Finance via allorigins proxy)
+    const yResp = await fetch('https://api.allorigins.win/get?url=' + encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/QLD?interval=1d&range=30d'));
+    const yData = await yResp.json();
+    const yJson = JSON.parse(yData.contents);
+    const closes = yJson.chart.result[0].indicators.quote[0].close;
+    livePrice = closes[closes.length - 1];
+
+    // RSI 계산 (Yahoo 30일 종가 기반)
+    liveRSI = calcRSI(closes, 14);
+
+    // 환율 (한국은행 API)
+    const today = new Date().toISOString().slice(0,10).replace(/-/g,'');
+    const fxResp = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(`https://www.koreaexim.go.kr/site/program/financial/exchangeJSON?authkey=DEMO&searchdate=${today}&data=AP01`)}`);
+    const fxData = await fxResp.json();
+    const fxJson = JSON.parse(fxData.contents);
+    const usd = fxJson.find(x => x.cur_unit === 'USD');
+    if (usd) liveFX = parseFloat(usd.deal_bas_r.replace(/,/g, ''));
+
+    updateLiveUI();
+    document.getElementById('refreshStatus').textContent = '실시간 데이터 업데이트 완료';
+    document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString('ko-KR');
+  } catch(e) {
+    document.getElementById('refreshStatus').textContent = '일부 데이터 수동 입력 필요';
+    console.log('live fetch error:', e);
+  }
+  document.getElementById('spinIcon').className = '';
+  document.getElementById('spinIcon').textContent = '🔄';
+}
+
+function calcRSI(closes, period=14) {
+  if (closes.length < period + 1) return null;
+  let gains = 0, losses = 0;
+  for (let i = closes.length - period; i < closes.length; i++) {
+    const diff = closes[i] - closes[i-1];
+    if (diff > 0) gains += diff; else losses += Math.abs(diff);
+  }
+  const avgG = gains / period, avgL = losses / period;
+  if (avgL === 0) return 100;
+  const rs = avgG / avgL;
+  return Math.round((100 - 100 / (1 + rs)) * 100) / 100;
+}
+
+function fgColor(v) {
+  if (!v) return '#8b98a5';
+  if (v <= 25) return '#f05252';
+  if (v <= 45) return '#e3a008';
+  if (v <= 55) return '#8b98a5';
+  if (v <= 75) return '#3fb950';
+  return '#4493e0';
+}
+function fgLabel(v) {
+  if (!v) return '—';
+  if (v <= 25) return '극단공포';
+  if (v <= 45) return '공포';
+  if (v <= 55) return '중립';
+  if (v <= 75) return '탐욕';
+  return '극단탐욕';
+}
+function fmt(n, d=2) { return Number(n).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+function today() { return new Date().toISOString().slice(0,10); }
+
+function updateLiveUI() {
+  if (livePrice) { document.getElementById('dPrice').textContent = '$' + fmt(livePrice); }
+  if (liveFX) { document.getElementById('dFX').textContent = fmt(liveFX, 0) + '원'; }
+  if (liveRSI) {
+    const el = document.getElementById('dRSI');
+    el.textContent = liveRSI;
+    el.style.color = liveRSI <= 30 ? '#3fb950' : liveRSI >= 70 ? '#f05252' : '#e6edf3';
+  }
+  // MDD
+  const allPrices = DB.ind.map(r => r.price).filter(Boolean);
+  if (allPrices.length && livePrice) {
+    const high = Math.max(...allPrices, livePrice);
+    const mdd = ((livePrice - high) / high * 100).toFixed(1);
+    document.getElementById('dMDD').textContent = mdd + '%';
+    document.getElementById('dMDD').style.color = '#f05252';
+  }
+}
+
+// ─── LOAD DB ───
+async function loadDB() {
+  try {
+    DB.ind = await sbGet('indicators');
+    DB.asset = await sbGet('assets');
+    DB.fx = await sbGet('fx');
+  } catch(e) { console.log('DB load error:', e); }
+}
+
+// ─── TAB ───
+function go(p) {
+  document.querySelectorAll('.page').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.tabbar button').forEach(x => x.classList.remove('on'));
+  document.getElementById('pg-' + p).classList.add('on');
+  document.querySelector(`[data-p="${p}"]`).classList.add('on');
+  window.scrollTo(0,0);
+  if (p === 'dash') renderDash();
+  if (p === 'input') { document.getElementById('iDate').value = today(); renderIndTable(); }
+  if (p === 'asset') { document.getElementById('aDate').value = today(); renderAsset(); }
+  if (p === 'fx') { document.getElementById('fDate').value = today(); renderFx(); }
+}
+
+// ─── DASHBOARD ───
+function renderDash() {
+  updateLiveUI();
+  // F&G from latest ind entry
+  const latest = DB.ind[DB.ind.length - 1];
+  if (latest?.fg) {
+    const el = document.getElementById('dFG');
+    el.textContent = latest.fg;
+    el.style.color = fgColor(latest.fg);
+  }
+  renderFGRSIChart();
+  renderPriceChart();
+  renderPills();
+}
+
+function renderFGRSIChart() {
+  const labels = DB.ind.map(r => r.date.slice(5));
+  if (chFGRSI) chFGRSI.destroy();
+  chFGRSI = new Chart(document.getElementById('chFGRSI'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'F&G', data: DB.ind.map(r => r.fg), borderColor: '#e3a008', backgroundColor: 'rgba(227,160,8,0.08)', borderWidth: 2, pointRadius: 3, pointBackgroundColor: DB.ind.map(r => fgColor(r.fg)), tension: 0.3, fill: true, yAxisID: 'y' },
+      { label: 'RSI', data: DB.ind.map(r => r.rsi), borderColor: '#a371f7', borderWidth: 2, borderDash: [4,3], pointRadius: 2, tension: 0.3, yAxisID: 'y' }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: lc, font: { size: 11 }, boxWidth: 12 } } },
+      scales: { x: { grid: { color: gc }, ticks: { color: lc, font: { size: 9 }, maxTicksLimit: 8 } }, y: { min: 0, max: 100, grid: { color: gc }, ticks: { color: lc, font: { size: 9 } } } } }
+  });
+}
+
+function renderPriceChart() {
+  const labels = DB.ind.map(r => r.date.slice(5));
+  const prices = DB.ind.map(r => r.price);
+  if (livePrice && labels.length) { labels.push('실시간'); prices.push(livePrice); }
+  if (chPrice) chPrice.destroy();
+  chPrice = new Chart(document.getElementById('chPrice'), {
+    type: 'line',
+    data: { labels, datasets: [{ label: 'QLD', data: prices, borderColor: '#4493e0', backgroundColor: 'rgba(68,147,224,0.1)', borderWidth: 2.5, pointRadius: 3, tension: 0.3, fill: true }]},
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { grid: { color: gc }, ticks: { color: lc, font: { size: 9 }, maxTicksLimit: 8 } }, y: { grid: { color: gc }, ticks: { color: lc, font: { size: 9 }, callback: v => '$' + v } } } }
+  });
+}
+
+function renderPills() {
+  const dates = DB.ind.map(r => r.date).reverse();
+  const el = document.getElementById('pills');
+  el.innerHTML = dates.map((d,i) => `<div class="pill ${i===0?'on':''}" onclick="selDate('${d}',this)">${d.slice(5)}</div>`).join('');
+  if (dates.length) selDate(dates[0]);
+}
+
+function selDate(d, elm) {
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('on'));
+  if (elm) elm.classList.add('on');
+  const ind = DB.ind.find(r => r.date === d) || {};
+  const fx = DB.fx.find(r => r.date === d);
+  const ast = DB.asset.find(r => r.date === d);
+  let h = `<div class="drow"><span class="dl">날짜</span><span class="dv">${d}</span></div>`;
+  if (ind.fg != null) h += `<div class="drow"><span class="dl">Fear & Greed</span><span class="dv" style="color:${fgColor(ind.fg)}">${ind.fg} (${fgLabel(ind.fg)})</span></div>`;
+  if (ind.rsi != null) h += `<div class="drow"><span class="dl">RSI</span><span class="dv">${ind.rsi}</span></div>`;
+  if (ind.mdd != null) h += `<div class="drow"><span class="dl">MDD</span><span class="dv neg">${ind.mdd}%</span></div>`;
+  if (ind.price != null) h += `<div class="drow"><span class="dl">QLD 종가</span><span class="dv">$${ind.price}</span></div>`;
+  if (fx) h += `<div class="drow"><span class="dl">환율</span><span class="dv">${fmt(fx.rate, 0)}원</span></div>`;
+  if (ast) {
+    const cost = ast.pers_avg*ast.pers_qty + ast.joint_avg*ast.joint_qty;
+    const val = ast.price*(ast.pers_qty+ast.joint_qty);
+    const pl = val - cost;
+    h += `<div class="drow"><span class="dl">총 평가금액</span><span class="dv">$${fmt(val,0)}</span></div>`;
+    h += `<div class="drow"><span class="dl">총 손익</span><span class="dv ${pl>=0?'pos':'neg'}">${pl>=0?'+':''}$${fmt(pl,0)}</span></div>`;
+  }
+  document.getElementById('detail').innerHTML = h;
+}
+
+// ─── INDICATORS ───
+async function saveInd() {
+  const d = document.getElementById('iDate').value;
+  if (!d) { alert('날짜를 선택하세요'); return; }
+  const row = { date: d, fg: parseFloat(document.getElementById('iFG').value)||null, rsi: parseFloat(document.getElementById('iRSI').value)||null, mdd: parseFloat(document.getElementById('iMDD').value)||null, price: parseFloat(document.getElementById('iPrice').value)||null };
+  try {
+    await sbUpsert('indicators', row);
+    DB.ind = await sbGet('indicators');
+    showHint('indHint', '✓ 저장됐어요');
+    renderIndTable();
+  } catch(e) { alert('저장 실패: ' + e.message); }
+}
+function renderIndTable() {
+  const el = document.getElementById('indTable');
+  if (!DB.ind.length) { el.innerHTML = '<div class="empty">아직 입력된 지표가 없어요</div>'; return; }
+  let h = '<table><thead><tr><th>날짜</th><th>F&G</th><th>RSI</th><th>MDD</th><th>QLD</th><th></th></tr></thead><tbody>';
+  [...DB.ind].reverse().forEach(r => {
+    const fc = r.fg != null ? `<span style="color:${fgColor(r.fg)};font-weight:600">${r.fg}</span>` : '—';
+    h += `<tr><td>${r.date.slice(5)}</td><td>${fc}</td><td>${r.rsi??'—'}</td><td>${r.mdd!=null?r.mdd+'%':'—'}</td><td>${r.price!=null?'$'+r.price:'—'}</td><td><span class="dx" onclick="delInd('${r.date}')">✕</span></td></tr>`;
+  });
+  h += '</tbody></table>';
+  el.innerHTML = h;
+}
+async function delInd(d) {
+  if (!confirm(d + ' 삭제할까요?')) return;
+  await sbDelete('indicators', d);
+  DB.ind = await sbGet('indicators');
+  renderIndTable();
+}
+
+// ─── ASSETS ───
+async function saveAsset() {
+  const d = document.getElementById('aDate').value;
+  if (!d) { alert('날짜를 선택하세요'); return; }
+  const row = { date: d, pers_avg: parseFloat(document.getElementById('aPAvg').value)||0, pers_qty: parseFloat(document.getElementById('aPQty').value)||0, joint_avg: parseFloat(document.getElementById('aJAvg').value)||0, joint_qty: parseFloat(document.getElementById('aJQty').value)||0, price: parseFloat(document.getElementById('aPrice').value)||0 };
+  try {
+    await sbUpsert('assets', row);
+    DB.asset = await sbGet('assets');
+    showHint('assetHint', '✓ 저장됐어요');
+    renderAsset();
+  } catch(e) { alert('저장 실패: ' + e.message); }
+}
+function renderAsset() {
+  const el = document.getElementById('assetSummary');
+  if (!DB.asset.length) { el.innerHTML = '<div class="empty">자산을 입력하면 손익이 계산돼요</div>'; }
+  else {
+    const a = DB.asset[DB.asset.length - 1];
+    const cur = livePrice || a.price;
+    const persCost = a.pers_avg*a.pers_qty, persVal = cur*a.pers_qty;
+    const jointCost = a.joint_avg*a.joint_qty, jointVal = cur*a.joint_qty;
+    const totVal = persVal+jointVal, totCost = persCost+jointCost, totPL = totVal-totCost;
+    const pct = totCost ? (totPL/totCost*100) : 0;
+    el.innerHTML = `
+      <div class="drow"><span class="dl">기준일</span><span class="dv">${a.date}</span></div>
+      <div class="drow"><span class="dl">개인 (${a.pers_qty}주 @$${a.pers_avg})</span><span class="dv ${persVal-persCost>=0?'pos':'neg'}">${persVal-persCost>=0?'+':''}$${fmt(persVal-persCost,0)}</span></div>
+      <div class="drow"><span class="dl">공동 (${a.joint_qty}주 @$${a.joint_avg})</span><span class="dv ${jointVal-jointCost>=0?'pos':'neg'}">${jointVal-jointCost>=0?'+':''}$${fmt(jointVal-jointCost,0)}</span></div>
+      <div class="drow"><span class="dl">총 평가금액</span><span class="dv">$${fmt(totVal,0)}</span></div>
+      <div class="drow"><span class="dl">총 손익</span><span class="dv ${totPL>=0?'pos':'neg'}">${totPL>=0?'+':''}$${fmt(totPL,0)} (${pct>=0?'+':''}${fmt(pct,1)}%)</span></div>
+    `;
+  }
+  // asset table
+  const tEl = document.getElementById('assetTable');
+  if (!DB.asset.length) { tEl.innerHTML = '<div class="empty">자산 기록이 없어요</div>'; }
+  else {
+    let h = '<table><thead><tr><th>날짜</th><th>총주수</th><th>평가액</th><th>손익</th><th></th></tr></thead><tbody>';
+    [...DB.asset].reverse().forEach(a => {
+      const cost = a.pers_avg*a.pers_qty+a.joint_avg*a.joint_qty;
+      const val = a.price*(a.pers_qty+a.joint_qty);
+      const pl = val-cost;
+      h += `<tr><td>${a.date.slice(5)}</td><td>${a.pers_qty+a.joint_qty}</td><td>$${fmt(val,0)}</td><td class="${pl>=0?'pos':'neg'}">${pl>=0?'+':''}$${fmt(pl,0)}</td><td><span class="dx" onclick="delAsset('${a.date}')">✕</span></td></tr>`;
+    });
+    h += '</tbody></table>';
+    tEl.innerHTML = h;
+  }
+  renderAssetChart();
+}
+async function delAsset(d) {
+  if (!confirm(d + ' 삭제할까요?')) return;
+  await sbDelete('assets', d);
+  DB.asset = await sbGet('assets');
+  renderAsset();
+}
+function renderAssetChart() {
+  if (chAsset) chAsset.destroy();
+  chAsset = new Chart(document.getElementById('chAsset'), {
+    type: 'line',
+    data: { labels: DB.asset.map(a=>a.date.slice(5)), datasets: [{ label: '총 평가금액', data: DB.asset.map(a=>Math.round(a.price*(a.pers_qty+a.joint_qty))), borderColor: '#3fb950', backgroundColor: 'rgba(63,185,80,0.1)', borderWidth: 2.5, pointRadius: 3, tension: 0.3, fill: true }]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid:{color:gc}, ticks:{color:lc,font:{size:9},maxTicksLimit:8} }, y: { grid:{color:gc}, ticks:{color:lc,font:{size:9},callback:v=>'$'+(v/1000).toFixed(1)+'k'} } } }
+  });
+}
+
+// ─── FX ───
+async function saveFx() {
+  const d = document.getElementById('fDate').value;
+  const r = parseFloat(document.getElementById('fRate').value);
+  if (!d || isNaN(r)) { alert('날짜와 환율을 입력하세요'); return; }
+  try {
+    await sbUpsert('fx', { date: d, rate: r });
+    DB.fx = await sbGet('fx');
+    showHint('fxHint', '✓ 저장됐어요');
+    renderFx();
+  } catch(e) { alert('저장 실패: ' + e.message); }
+}
+function renderFx() {
+  const el = document.getElementById('fxTable');
+  if (!DB.fx.length) { el.innerHTML = '<div class="empty">환율 기록이 없어요</div>'; return; }
+  let h = '<table><thead><tr><th>날짜</th><th>환율</th><th>전일대비</th><th></th></tr></thead><tbody>';
+  const rev = [...DB.fx].reverse();
+  rev.forEach((r,i) => {
+    const prev = rev[i+1];
+    let diff = prev ? `<span class="${r.rate-prev.rate>=0?'neg':'pos'}">${r.rate-prev.rate>=0?'+':''}${fmt(r.rate-prev.rate,1)}</span>` : '—';
+    h += `<tr><td>${r.date.slice(5)}</td><td>${fmt(r.rate,1)}</td><td>${diff}</td><td><span class="dx" onclick="delFx('${r.date}')">✕</span></td></tr>`;
+  });
+  h += '</tbody></table>';
+  el.innerHTML = h;
+  renderFxChart();
+}
+async function delFx(d) {
+  if (!confirm(d + ' 삭제할까요?')) return;
+  await sbDelete('fx', d);
+  DB.fx = await sbGet('fx');
+  renderFx();
+}
+function renderFxChart() {
+  if (chFX) chFX.destroy();
+  chFX = new Chart(document.getElementById('chFX'), {
+    type: 'line',
+    data: { labels: DB.fx.map(r=>r.date.slice(5)), datasets: [{ label: '환율', data: DB.fx.map(r=>r.rate), borderColor: '#4493e0', backgroundColor: 'rgba(68,147,224,0.1)', borderWidth: 2.5, pointRadius: 3, tension: 0.3, fill: true }]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid:{color:gc}, ticks:{color:lc,font:{size:9},maxTicksLimit:8} }, y: { grid:{color:gc}, ticks:{color:lc,font:{size:9},callback:v=>v+'원'} } } }
+  });
+}
+
+// ─── UTILS ───
+function showHint(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  setTimeout(() => el.textContent = '', 2000);
+}
+
+// ─── INIT ───
+async function init() {
+  await loadDB();
+  renderDash();
+  fetchLive();
+  // 5분마다 자동 갱신
+  setInterval(fetchLive, 5 * 60 * 1000);
+}
+init();
+</script>
+</body>
+</html>
